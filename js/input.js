@@ -36,6 +36,7 @@ document.body.addEventListener('mousemove', (e) => {
 
 // ---------- Pausa ----------
 const pauseMenu = $('pauseMenu');
+const startPrompt = $('startPrompt');
 const pauseSlider = $('pauseSfxVolume');
 const pauseValue = $('pauseSfxValue');
 let pausedAt = 0;
@@ -56,7 +57,16 @@ function pauseGame() {
     syncSlider();
 }
 
+// Pantalla inicial "CLIC PARA JUGAR": deja el juego en espera hasta el primer clic
+export function showStartPrompt() {
+    state.isGamePaused = true;
+    pausedAt = performance.now();
+    startPrompt.style.display = 'flex';
+}
+startPrompt.addEventListener('click', (e) => { e.stopPropagation(); resumeGame(); });
+
 function resumeGame() {
+    startPrompt.style.display = 'none';
     state.isGamePaused = false;
     resumeAudio();
     pauseMenu.style.display = 'none';
@@ -67,6 +77,7 @@ document.addEventListener('keydown', (e) => {
     if (e.code !== 'Escape') return;
     e.preventDefault();
     if (!state.worldLoaded || state.isDead || state.dying) return;
+    if (startPrompt.style.display === 'flex') return;   // en la pantalla inicial Esc no hace nada
     if (!state.isGamePaused) pauseGame();
     else if (performance.now() - pausedAt > 250) resumeGame();
 });

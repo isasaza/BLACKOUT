@@ -20,7 +20,7 @@ emergencyFloor.updateMatrixWorld(true);
 worldOctree.fromGraphNode(emergencyFloor);
 
 // Carga el escenario elegido y devuelve { groundY, spawn }
-export function loadWorld(mapKey) {
+export function loadWorld(mapKey, onProgress) {
     const cfg = MAPS[mapKey];
     return new Promise((resolve, reject) => {
         new GLTFLoader().load(cfg.file, (gltf) => {
@@ -55,10 +55,14 @@ export function loadWorld(mapKey) {
             state.map.boundary = Math.max(size.x, size.z) / 2 + cfg.margin;
             state.map.yMin = box.min.y - 5;
             state.map.spawnY = box.min.y + 2.5;
+            state.map.groundY = box.min.y;
+            state.map.yMax = box.max.y + 1;
             state.map.radarRange = state.map.boundary * 1.2;
 
             scene.remove(emergencyFloor);
             resolve({ groundY: box.min.y, spawn: cfg.spawn });
-        }, undefined, reject);
+        }, (e) => {
+            if (onProgress) onProgress(e.loaded, e.lengthComputable ? e.total : 0);
+        }, reject);
     });
 }

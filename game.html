@@ -5,6 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>BLACKOUT</title>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="./css/game.css">
 </head>
 
@@ -13,6 +14,21 @@
     <div id="loading">
         <div class="skull">☠️</div>
         <div>CARGANDO...</div>
+        <div id="loadBar" class="indeterminate"><div id="loadFill"></div></div>
+        <div id="loadPct"></div>
+    </div>
+
+    <div id="startPrompt">
+        <div class="start-title">BLACKOUT</div>
+        <div class="start-cta">CLIC PARA JUGAR</div>
+        <div class="start-controls">
+            <span><b>WASD</b>mover</span>
+            <span><b>ESPACIO</b>saltar</span>
+            <span><b>CLIC</b>disparar</span>
+            <span><b>CLIC DER.</b>apuntar</span>
+            <span><b>R</b>recargar</span>
+            <span><b>ESC</b>pausa</span>
+        </div>
     </div>
 
     <div id="damageVignette"></div>

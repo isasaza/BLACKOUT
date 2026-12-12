@@ -9,19 +9,20 @@ import { enemies, updateEnemies, startSpawner } from './enemies.js';
 import { updateBullets } from './weapons.js';
 import { updateSparks, updateExplosions } from './effects.js';
 import { updatePickups } from './pickups.js';
-import { updateUI, updateRadar, startTimer, hideLoading, showLoadError } from './ui.js';
-import './input.js';
+import { updateUI, updateRadar, startTimer, hideLoading, showLoadError, setLoadProgress } from './ui.js';
+import { showStartPrompt } from './input.js';
 
 // ---------- Carga del escenario ----------
 const mapKey = pickMap();
 
-loadWorld(mapKey)
+loadWorld(mapKey, setLoadProgress)
     .then(({ groundY, spawn }) => {
         spawnAt(spawn.x, groundY, spawn.z);
         state.worldLoaded = true;
         hideLoading();
         startTimer();
         startSpawner();
+        showStartPrompt();   // el juego espera un clic antes de empezar
     })
     .catch((err) => {
         console.error(err);

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { scene, camera, worldOctree } from './core.js';
 import { state } from './state.js';
-import { GRAVITY, ENEMY_TYPES, CONTACT_DPS, WAVE_SPAWN_MS, WAVE_EXTRA_ENEMIES } from './config.js';
+import { GRAVITY, ENEMY_TYPES, CONTACT_DPS, WAVE_SPAWN_MS, WAVE_EXTRA_ENEMIES, AMMO, SPAWN } from './config.js';
 import { playerCollider, damagePlayer } from './player.js';
 import { createExplosion } from './effects.js';
 import { createHealthPickup, DROP_CHANCE_BASE } from './pickups.js';
@@ -27,16 +27,40 @@ function pickType() {
     return isSpeedy ? TYPES.speedy : isTank ? TYPES.tank : TYPES.normal;
 }
 
+// Busca un punto de calle: lejos del jugador, con suelo debajo y sin techos ni muros encima.
+const spawnRay = new THREE.Ray(new THREE.Vector3(), new THREE.Vector3(0, -1, 0));
+const spawnProbe = new THREE.Sphere(new THREE.Vector3(), 0.5);
+
+function findSpawnPoint(radius) {
+    const { boundary, spawnY, groundY, yMax } = state.map;
+    for (let i = 0; i < SPAWN.attempts; i++) {
+        const x = (Math.random() * 2 - 1) * boundary;
+        const z = (Math.random() * 2 - 1) * boundary;
+        if (Math.hypot(x - camera.position.x, z - camera.position.z) < SPAWN.minDistance) continue;
+
+        spawnRay.origin.set(x, yMax, z);
+        const hit = worldOctree.rayIntersect(spawnRay);
+        if (!hit || hit.position.y > groundY + SPAWN.groundTolerance) continue; // sin suelo, o es un techo
+
+        const y = hit.position.y + radius + 0.3;
+        spawnProbe.center.set(x, y, z);
+        spawnProbe.radius = radius;
+        if (worldOctree.sphereIntersect(spawnProbe)) continue;                  // dentro de un muro
+        return new THREE.Vector3(x, y, z);
+    }
+    // Plan B (si el mapa no cumple lo anterior): anillo aleatorio como antes
+    const distFactor = 0.5 + Math.random() * 1.5;
+    const angle = Math.random() * Math.PI * 2;
+    return new THREE.Vector3(Math.cos(angle) * boundary * distFactor, spawnY, Math.sin(angle) * boundary * distFactor);
+}
+
 export function spawnEnemy() {
     if (!state.worldLoaded || state.isDead || state.dying || state.isGamePaused) return;
     const t = pickType();
     const mesh = new THREE.Mesh(t.geometry, t.material);
     mesh.castShadow = true;
 
-    const { boundary, spawnY } = state.map;
-    const distFactor = 0.5 + Math.random() * 1.5;
-    const angle = Math.random() * Math.PI * 2;
-    mesh.position.set(Math.cos(angle) * boundary * distFactor, spawnY, Math.sin(angle) * boundary * distFactor);
+    mesh.position.copy(findSpawnPoint(t.radius));
 
     scene.add(mesh);
     enemies.push({
@@ -166,6 +190,7 @@ function nextWave() {
     state.enemiesToSpawn += WAVE_EXTRA_ENEMIES;
     state.enemiesSpawned = 0;
     state.enemiesKilledThisWave = 0;
+    state.reserveAmmo = Math.min(AMMO.maxReserve, state.reserveAmmo + AMMO.perWave); // reabastecimiento
     showWavePopup('WAVE ' + state.wave);
     updateUI();
 }

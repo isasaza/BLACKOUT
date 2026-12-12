@@ -6,8 +6,9 @@ import { addRecoil } from './player.js';
 import { updateUI, showHitmarker } from './ui.js';
 import { enemies, killEnemy } from './enemies.js';
 import { createBulletImpact } from './effects.js';
+import { AMMO } from './config.js';
 
-const MAG_SIZE = 30;
+const MAG_SIZE = AMMO.mag;
 const BULLET_SPEED = 70, BULLET_RADIUS = 0.12, STEP_SIZE = 0.2, BULLET_DAMAGE = 50;
 
 const bullets = [];
@@ -15,16 +16,20 @@ const bulletGeometry = new THREE.SphereGeometry(0.08, 8, 8);
 const bulletMaterial = new THREE.MeshBasicMaterial({ color: 0xffff00 });
 const aim = new THREE.Vector3();
 
+// Recarga usando la reserva: solo se gasta lo que falta para llenar el cargador
 export function reload() {
-    if (state.ammo === MAG_SIZE) return;
+    const needed = MAG_SIZE - state.ammo;
+    if (needed <= 0 || state.reserveAmmo <= 0) return;
+    const taken = Math.min(needed, state.reserveAmmo);
     playReload();
-    state.ammo = MAG_SIZE;
-    state.reserveAmmo = MAG_SIZE;
+    state.ammo += taken;
+    state.reserveAmmo -= taken;
     updateUI();
 }
 
 export function shoot() {
-    if (!state.worldLoaded || state.isDead || state.dying || state.ammo <= 0 || state.isGamePaused) return;
+    if (!state.worldLoaded || state.isDead || state.dying || state.isGamePaused) return;
+    if (state.ammo <= 0) { reload(); return; }   // cargador vacío: recarga sola si hay reserva
     state.ammo--;
     updateUI();
     playGun();

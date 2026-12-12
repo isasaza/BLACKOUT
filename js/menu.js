@@ -190,13 +190,14 @@ const statusIndicator = document.getElementById('statusIndicator');
 const bgMusic = document.getElementById('bgMusic');
 const statusText = document.getElementById('statusText');
 
-const savedConfig = JSON.parse(localStorage.getItem('zombieAudioConfig'));
+let savedConfig = null;
+try { savedConfig = JSON.parse(localStorage.getItem('zombieAudioConfig')); } catch (e) { /* sin configuración guardada o ilegible */ }
 const musicSlider = document.getElementById('musicVolume');
 const sfxSlider = document.getElementById('sfxVolume');
 const musicValueDisplay = document.getElementById('musicValue');
 const sfxValueDisplay = document.getElementById('sfxValue');
 
-if (savedConfig) {
+if (savedConfig && typeof savedConfig.music === 'number' && typeof savedConfig.sfx === 'number') {
     musicSlider.value = savedConfig.music;
     sfxSlider.value = savedConfig.sfx;
     bgMusic.volume = savedConfig.music / 100;
@@ -217,7 +218,7 @@ function saveConfig() {
         music: parseInt(musicSlider.value),
         sfx: parseInt(sfxSlider.value)
     };
-    localStorage.setItem('zombieAudioConfig', JSON.stringify(config));
+    try { localStorage.setItem('zombieAudioConfig', JSON.stringify(config)); } catch (e) { /* almacenamiento no disponible */ }
     bgMusic.volume = config.music / 100;
 }
 
@@ -297,7 +298,7 @@ sfxSlider.addEventListener('input', updateSliderDisplay);
 // ==================== SECUENCIA DE INTRO ====================
 const introOverlay = document.getElementById('introOverlay');
 const warningPhase = document.getElementById('warningPhase');
-const krippPhase = document.getElementById('krippPhase');
+const studioPhase = document.getElementById('studioPhase');
 
 function startIntro() {
     // Fase 1: Advertencia (ya activa)
@@ -305,12 +306,12 @@ function startIntro() {
         warningPhase.classList.remove('active');
         setTimeout(() => {
             warningPhase.style.display = 'none';
-            // Fase 2: Krippstudios
-            krippPhase.classList.add('active');
+            // Fase 2: Isa's Studio
+            studioPhase.classList.add('active');
             setTimeout(() => {
-                krippPhase.classList.remove('active');
+                studioPhase.classList.remove('active');
                 setTimeout(() => {
-                    krippPhase.style.display = 'none';
+                    studioPhase.style.display = 'none';
                     // Mostrar el logo centrado sobre el fondo negro
                     menuTitle.style.opacity = '1';
                     // Después de 2.5s, mover el logo a la esquina y revelar la escena

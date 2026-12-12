@@ -36,3 +36,18 @@ export const ENEMY_TYPES = {
 export const CONTACT_DPS = 12;      // daño por segundo por cada enemigo que te toca
 export const WAVE_SPAWN_MS = 1200;  // un enemigo nuevo cada X ms
 export const WAVE_EXTRA_ENEMIES = 8;
+
+// Munición
+export const AMMO = {
+    mag: 30,            // balas por cargador
+    startReserve: 90,   // balas de reserva al empezar
+    perWave: 90,        // reserva que recibes al empezar cada oleada
+    maxReserve: 240,    // tope de reserva
+};
+
+// Aparición de enemigos
+export const SPAWN = {
+    minDistance: 18,      // distancia mínima al jugador (metros)
+    attempts: 16,         // intentos para encontrar un punto de calle válido
+    groundTolerance: 2.0, // altura máx. sobre el suelo para contar como "calle" (descarta techos)
+};

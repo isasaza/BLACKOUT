@@ -6,6 +6,9 @@ import { startLowHealth, stopLowHealth } from './audio.js';
 const $ = (id) => document.getElementById(id);
 const el = {
     loading: $('loading'),
+    loadBar: $('loadBar'),
+    loadFill: $('loadFill'),
+    loadPct: $('loadPct'),
     healthText: $('healthText'),
     healthFill: $('healthFill'),
     kills: $('killsText'),
@@ -46,6 +49,7 @@ export function updateUI() {
     setText('wave', el.wave, state.wave);
     setText('ammo', el.ammo, state.ammo);
     setText('ammoSmall', el.ammoSmall, '/ ' + state.reserveAmmo);
+    setStyle('ammoColor', el.ammo, 'color', state.ammo === 0 ? '#cf0000' : '');
 
     const vig = state.health < 40 ? Math.min(1, (40 - state.health) / 40) * 0.8 : 0;
     setStyle('vig', el.vignette, 'opacity', vig);
@@ -73,6 +77,19 @@ export function startTimer() {
 }
 
 // ---------- Carga ----------
+// Si el servidor no informa el tamaño total (p. ej. respuesta comprimida), la barra pasa a modo "indeterminado"
+export function setLoadProgress(loaded, total) {
+    if (!el.loadBar) return;
+    if (total > 0 && loaded <= total) {
+        const pct = Math.round((loaded / total) * 100);
+        el.loadBar.classList.remove('indeterminate');
+        el.loadFill.style.width = pct + '%';
+        el.loadPct.textContent = pct + '%';
+    } else {
+        el.loadBar.classList.add('indeterminate');
+        el.loadPct.textContent = (loaded / 1048576).toFixed(1) + ' MB';
+    }
+}
 export function hideLoading() { el.loading.style.display = 'none'; }
 export function showLoadError(message) {
     el.loading.innerHTML = `<div class="skull">⚠️</div><div style="font-size:20px;max-width:600px;text-align:center;padding:0 20px">${message}</div>`;
