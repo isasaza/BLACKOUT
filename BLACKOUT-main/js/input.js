@@ -1,0 +1,98 @@
+import { state } from './state.js';
+import { keyStates, look, setZoom } from './player.js';
+import { shoot, reload } from './weapons.js';
+import {
+    setSfxVolume, getSfxVolume, stopFootsteps, pauseAllAudio, resumeAudio,
+} from './audio.js';
+
+const $ = (id) => document.getElementById(id);
+const blocked = () => !state.worldLoaded || state.isDead || state.dying || state.isGamePaused;
+
+// ---------- Teclado y ratón ----------
+document.addEventListener('keydown', (e) => {
+    if (blocked()) return;
+    keyStates[e.code] = true;
+    if (e.code === 'KeyR') reload();
+});
+document.addEventListener('keyup', (e) => { keyStates[e.code] = false; });
+
+document.body.addEventListener('click', () => {
+    if (blocked()) return;
+    document.body.requestPointerLock();
+});
+document.addEventListener('contextmenu', (e) => e.preventDefault());
+
+document.addEventListener('mousedown', (e) => {
+    if (blocked()) return;
+    if (e.button === 0) shoot();
+    else if (e.button === 2 && document.pointerLockElement === document.body) setZoom(true);
+});
+document.addEventListener('mouseup', (e) => { if (e.button === 2) setZoom(false); });
+
+document.body.addEventListener('mousemove', (e) => {
+    if (blocked() || document.pointerLockElement !== document.body) return;
+    look(e.movementX, e.movementY);
+});
+
+// ---------- Pausa ----------
+const pauseMenu = $('pauseMenu');
+const pauseSlider = $('pauseSfxVolume');
+const pauseValue = $('pauseSfxValue');
+let pausedAt = 0;
+
+function syncSlider() {
+    pauseSlider.value = Math.round(getSfxVolume() * 100);
+    pauseValue.innerText = pauseSlider.value + '%';
+}
+
+function pauseGame() {
+    if (state.isGamePaused) return;
+    stopFootsteps();
+    pauseAllAudio();
+    state.isGamePaused = true;
+    pausedAt = performance.now();
+    pauseMenu.style.display = 'flex';
+    document.exitPointerLock();
+    syncSlider();
+}
+
+function resumeGame() {
+    state.isGamePaused = false;
+    resumeAudio();
+    pauseMenu.style.display = 'none';
+    if (!state.isDead && !state.dying) document.body.requestPointerLock();
+}
+
+document.addEventListener('keydown', (e) => {
+    if (e.code !== 'Escape') return;
+    e.preventDefault();
+    if (!state.worldLoaded || state.isDead || state.dying) return;
+    if (!state.isGamePaused) pauseGame();
+    else if (performance.now() - pausedAt > 250) resumeGame();
+});
+
+// Al pulsar ESC el navegador suelta el puntero (y a veces no envía el keydown),
+// así que también abrimos la pausa cuando se pierde el bloqueo del puntero.
+document.addEventListener('pointerlockchange', () => {
+    if (document.pointerLockElement === document.body) return;
+    setZoom(false);
+    if (state.worldLoaded && !state.isDead && !state.dying) pauseGame();
+});
+
+pauseSlider.addEventListener('input', () => {
+    pauseValue.innerText = pauseSlider.value + '%';
+    setSfxVolume(pauseSlider.value / 100);
+});
+$('pauseResetBtn').addEventListener('click', () => {
+    setSfxVolume(0.7);
+    syncSlider();
+});
+$('pauseResumeBtn').addEventListener('click', resumeGame);
+$('pauseExitBtn').addEventListener('click', () => {
+    pauseAllAudio();
+    window.location.href = 'index.html';
+});
+
+// ---------- Pantalla de muerte ----------
+$('restartButton').addEventListener('click', () => location.reload());
+$('exitButton').addEventListener('click', () => { window.location.href = 'index.html'; });
