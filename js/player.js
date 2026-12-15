@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { Capsule } from 'three/addons/math/Capsule.js';
 import { camera, worldOctree } from './core.js';
 import { state } from './state.js';
-import { GRAVITY } from './config.js';
+import { GRAVITY, LOOK, MOVE } from './config.js';
 import { startFootsteps, stopFootsteps } from './audio.js';
 import { updateUI, showDeathScreen, setHudTransform } from './ui.js';
 
@@ -25,7 +25,7 @@ let bobbingPhase = 0;
 const BOB_SPEED = 8.0, BOB_Y = 0.03, BOB_X = 0.015;
 let isZoomed = false;
 const NORMAL_FOV = 75, ZOOM_FOV = 45;
-const MOUSE_SENS = 0.002;
+let lookSens = LOOK.default;     // sensibilidad del ratón (se cambia en el menú de pausa)
 let recoilOffset = 0;
 const RECOIL_STRENGTH = 0.025, RECOIL_DECAY = 10.0;
 
@@ -41,6 +41,13 @@ export function spawnAt(x, groundY, z) {
     respawn();
 }
 
+// Cambia dónde reapareces (p. ej. al activar un checkpoint) sin moverte
+export function setSpawnPoint(x, y, z) {
+    spawnPoint = { x, y, z };
+}
+
+export function respawnPlayer() { respawn(); }
+
 function respawn() {
     const { x, y, z } = spawnPoint;
     playerCollider.start.set(x, y + 0.35, z);
@@ -49,12 +56,25 @@ function respawn() {
     cameraPositionTarget.copy(playerCollider.end);
     cameraPositionCurrent.copy(playerCollider.end);
     camera.position.copy(playerCollider.end);
+    camera.rotation.set(targetPitch, targetYaw, 0);   // endereza la cámara tras la animación de muerte
+    previousTargetYaw = targetYaw;
+    currentRoll = 0;
+    smoothedAngularVelocity = 0;
+    deathTimer = 0;
+    isZoomed = false;
 }
 
 export function look(dx, dy) {
-    const sens = isZoomed ? MOUSE_SENS * 0.5 : MOUSE_SENS;
+    const sens = isZoomed ? lookSens * LOOK.zoomFactor : lookSens;
     targetYaw -= dx * sens;
     targetPitch = Math.max(-Math.PI / 2.5, Math.min(Math.PI / 2.5, targetPitch - dy * sens));
+}
+// t va de 0 a 1 (el slider de la pausa)
+export function setLookSensitivity(t) {
+    lookSens = LOOK.min + Math.max(0, Math.min(1, t)) * (LOOK.max - LOOK.min);
+}
+export function getLookSensitivity01() {
+    return (lookSens - LOOK.min) / (LOOK.max - LOOK.min);
 }
 export function setZoom(value) { isZoomed = value; }
 export function addRecoil() { recoilOffset = Math.min(0.2, recoilOffset + RECOIL_STRENGTH); }
@@ -99,16 +119,42 @@ function getSideVector() {
     return playerDirection;
 }
 
+// La velocidad se acerca rápido a la que pides (en vez de acumularse y deslizar):
+// arrancas y frenas casi al instante, y en diagonal no corres más.
 export function controls(dt) {
-    const speedDelta = dt * (playerOnFloor ? 25 : 8);
-    if (keyStates['KeyW']) playerVelocity.add(getForwardVector().multiplyScalar(speedDelta));
-    if (keyStates['KeyS']) playerVelocity.add(getForwardVector().multiplyScalar(-speedDelta));
-    if (keyStates['KeyA']) playerVelocity.add(getSideVector().multiplyScalar(-speedDelta));
-    if (keyStates['KeyD']) playerVelocity.add(getSideVector().multiplyScalar(speedDelta));
-    if (playerOnFloor && keyStates['Space']) playerVelocity.y = 9;
+    let ax = 0, az = 0;
+    if (keyStates['KeyW']) az += 1;
+    if (keyStates['KeyS']) az -= 1;
+    if (keyStates['KeyD']) ax += 1;
+    if (keyStates['KeyA']) ax -= 1;
+    const hasInput = ax !== 0 || az !== 0;
 
-    const moving = keyStates['KeyW'] || keyStates['KeyA'] || keyStates['KeyS'] || keyStates['KeyD'];
-    if (moving && playerOnFloor) startFootsteps();
+    let wishX = 0, wishZ = 0;
+    if (hasInput) {
+        const len = Math.hypot(ax, az);
+        ax /= len; az /= len;
+        const f = getForwardVector(); const fx = f.x, fz = f.z;
+        const s = getSideVector();    const sx = s.x, sz = s.z;
+        wishX = (fx * az + sx * ax) * MOVE.speed;
+        wishZ = (fz * az + sz * ax) * MOVE.speed;
+    }
+
+    if (playerOnFloor) {
+        const k = 1 - Math.exp(-MOVE.groundResponse * dt);
+        playerVelocity.x += (wishX - playerVelocity.x) * k;
+        playerVelocity.z += (wishZ - playerVelocity.z) * k;
+    } else if (hasInput) {
+        const k = 1 - Math.exp(-MOVE.airResponse * dt);
+        playerVelocity.x += (wishX - playerVelocity.x) * k;
+        playerVelocity.z += (wishZ - playerVelocity.z) * k;
+    } else {
+        const drag = Math.exp(-MOVE.airDrag * dt);
+        playerVelocity.x *= drag;
+        playerVelocity.z *= drag;
+    }
+    if (playerOnFloor && keyStates['Space']) playerVelocity.y = MOVE.jump;
+
+    if (hasInput && playerOnFloor) startFootsteps();
     else stopFootsteps();
 }
 
@@ -124,12 +170,7 @@ function playerCollisions() {
 
 export function updatePlayer(dt) {
     if (state.dying || state.isDead) return;
-    let damping = Math.exp(-4 * dt) - 1;
-    if (!playerOnFloor) {
-        playerVelocity.y -= GRAVITY * dt;
-        damping *= 0.1;
-    }
-    playerVelocity.addScaledVector(playerVelocity, damping);
+    if (!playerOnFloor) playerVelocity.y -= GRAVITY * dt;
     playerCollider.translate(playerVelocity.clone().multiplyScalar(dt));
     playerCollisions();
     cameraPositionTarget.copy(playerCollider.end);

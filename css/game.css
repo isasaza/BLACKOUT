@@ -608,3 +608,172 @@ input[type="range"].pause-slider::-webkit-slider-thumb {
     #startPrompt .start-cta,
     #loadBar.indeterminate #loadFill { animation: none; }
 }
+
+
+/* ---------- Avisos (checkpoints, zonas seguras, pistas) ---------- */
+#toast {
+    position: fixed;
+    top: 16%;
+    left: 50%;
+    transform: translate(-50%, -10px);
+    z-index: 8;
+    text-align: center;
+    color: #fff;
+    font-family: 'Orbitron', sans-serif;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.35s ease, transform 0.35s ease;
+    text-shadow: 0 0 18px rgba(0, 0, 0, 0.9);
+}
+
+#toast.show {
+    opacity: 1;
+    transform: translate(-50%, 0);
+}
+
+#toast .toast-title {
+    font-size: 22px;
+    font-weight: 900;
+    letter-spacing: 0.22em;
+    color: #c8ff66;
+}
+
+#toast .toast-sub {
+    margin-top: 6px;
+    font-size: 12px;
+    letter-spacing: 0.14em;
+    opacity: 0.8;
+}
+
+/* Insignia de zona segura */
+#safeBadge {
+    display: none;
+    margin-top: 6px;
+    padding: 4px 14px;
+    font-family: 'Orbitron', sans-serif;
+    font-size: 12px;
+    letter-spacing: 0.3em;
+    color: #2fe08a;
+    background: rgba(0, 0, 0, 0.55);
+    border: 1px solid rgba(47, 224, 138, 0.6);
+    border-radius: 20px;
+    text-shadow: 0 0 10px rgba(47, 224, 138, 0.8);
+}
+
+#safeBadge.on {
+    display: inline-block;
+}
+
+/* Pistas de teclas abajo al centro */
+#hintBar {
+    position: absolute;
+    bottom: 18px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    gap: 22px;
+    font-family: 'Orbitron', sans-serif;
+    font-size: 11px;
+    letter-spacing: 0.18em;
+    color: rgba(255, 255, 255, 0.55);
+    text-shadow: 0 0 8px black;
+}
+
+#hintBar b {
+    margin-right: 6px;
+    padding: 2px 6px;
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    border-radius: 3px;
+    color: #fff;
+}
+
+#torchIndicator.on {
+    color: #ffc98a;
+    text-shadow: 0 0 10px rgba(255, 190, 110, 0.9);
+}
+
+#torchIndicator.on b {
+    border-color: #ffc98a;
+    color: #ffc98a;
+}
+
+#mapOverlay {
+    position: fixed;
+    inset: 0;
+    z-index: 21;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0, 0, 0, 0.62);
+    backdrop-filter: blur(3px);
+    pointer-events: none;
+    font-family: 'Orbitron', sans-serif;
+    color: #fff;
+}
+
+#mapOverlay .map-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    padding: 18px 22px;
+    background: rgba(8, 10, 14, 0.9);
+    border: 2px solid rgba(170, 42, 42, 0.6);
+    border-radius: 14px;
+    box-shadow: 0 0 40px rgba(0, 0, 0, 0.7);
+}
+
+#mapOverlay .map-title {
+    font-size: 20px;
+    font-weight: 900;
+    letter-spacing: 0.4em;
+    padding-left: 0.4em;
+    color: #aa2a2a;
+}
+
+#mapCanvas {
+    display: block;
+    border-radius: 6px;
+    border: 1px solid rgba(255, 255, 255, 0.15);
+}
+
+#mapInfo {
+    font-size: 12px;
+    letter-spacing: 0.1em;
+    opacity: 0.85;
+    text-align: center;
+}
+
+#mapOverlay .map-legend {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px 20px;
+    font-size: 11px;
+    letter-spacing: 0.12em;
+    opacity: 0.85;
+}
+
+#mapOverlay .map-legend span {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+}
+
+#mapOverlay .lg {
+    display: inline-block;
+    width: 11px;
+    height: 11px;
+}
+
+.lg-player { background: #00ffff; clip-path: polygon(50% 0, 100% 100%, 50% 75%, 0 100%); }
+.lg-enemy { background: #ff2a2a; border-radius: 50%; }
+.lg-cp-off { background: transparent; border: 2px solid #ffb020; transform: rotate(45deg) scale(0.8); }
+.lg-cp-on { background: #c8ff66; transform: rotate(45deg) scale(0.8); }
+.lg-safe { background: rgba(47, 224, 138, 0.3); border: 2px solid #2fe08a; border-radius: 50%; }
+
+#mapOverlay .map-hint {
+    font-size: 10px;
+    letter-spacing: 0.25em;
+    opacity: 0.45;
+}

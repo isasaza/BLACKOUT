@@ -1,6 +1,10 @@
 import { state } from './state.js';
-import { keyStates, look, setZoom } from './player.js';
+import { LOOK } from './config.js';
+import { keyStates, look, setZoom, setLookSensitivity } from './player.js';
 import { shoot, reload } from './weapons.js';
+import { toggleTorch } from './torch.js';
+import { showFullMap } from './fullmap.js';
+import { continueFromCheckpoint } from './landmarks.js';
 import {
     setSfxVolume, getSfxVolume, stopFootsteps, pauseAllAudio, resumeAudio,
 } from './audio.js';
@@ -10,11 +14,21 @@ const blocked = () => !state.worldLoaded || state.isDead || state.dying || state
 
 // ---------- Teclado y ratón ----------
 document.addEventListener('keydown', (e) => {
+    if (e.code === 'Tab') {                    // mantén TAB para ver el mapa
+        e.preventDefault();
+        if (!blocked()) showFullMap(true);
+        return;
+    }
     if (blocked()) return;
     keyStates[e.code] = true;
     if (e.code === 'KeyR') reload();
+    if (e.code === 'KeyF' && !e.repeat) toggleTorch();   // linterna
 });
-document.addEventListener('keyup', (e) => { keyStates[e.code] = false; });
+document.addEventListener('keyup', (e) => {
+    keyStates[e.code] = false;
+    if (e.code === 'Tab') { e.preventDefault(); showFullMap(false); }
+});
+window.addEventListener('blur', () => showFullMap(false));
 
 document.body.addEventListener('click', () => {
     if (blocked()) return;
@@ -39,6 +53,8 @@ const pauseMenu = $('pauseMenu');
 const startPrompt = $('startPrompt');
 const pauseSlider = $('pauseSfxVolume');
 const pauseValue = $('pauseSfxValue');
+const lookSlider = $('pauseLookSens');
+const lookValue = $('pauseLookValue');
 let pausedAt = 0;
 
 function syncSlider() {
@@ -46,10 +62,28 @@ function syncSlider() {
     pauseValue.innerText = pauseSlider.value + '%';
 }
 
+// ---------- Sensibilidad del ratón (se recuerda entre partidas) ----------
+const LOOK_KEY = 'blackoutLookSens';
+const lookDefault = Math.round(((LOOK.default - LOOK.min) / (LOOK.max - LOOK.min)) * 100);
+
+function applyLook(value, save) {
+    lookSlider.value = value;
+    lookValue.innerText = value + '%';
+    setLookSensitivity(value / 100);
+    if (save) { try { localStorage.setItem(LOOK_KEY, String(value)); } catch (e) { /* sin almacenamiento */ } }
+}
+(function initLook() {
+    let saved = NaN;
+    try { saved = parseInt(localStorage.getItem(LOOK_KEY), 10); } catch (e) { /* sin almacenamiento */ }
+    applyLook(Number.isFinite(saved) ? Math.max(0, Math.min(100, saved)) : lookDefault, false);
+})();
+lookSlider.addEventListener('input', () => applyLook(parseInt(lookSlider.value, 10), true));
+
 function pauseGame() {
     if (state.isGamePaused) return;
     stopFootsteps();
     pauseAllAudio();
+    showFullMap(false);
     state.isGamePaused = true;
     pausedAt = performance.now();
     pauseMenu.style.display = 'flex';
@@ -97,6 +131,7 @@ pauseSlider.addEventListener('input', () => {
 $('pauseResetBtn').addEventListener('click', () => {
     setSfxVolume(0.7);
     syncSlider();
+    applyLook(lookDefault, true);
 });
 $('pauseResumeBtn').addEventListener('click', resumeGame);
 $('pauseExitBtn').addEventListener('click', () => {
@@ -105,5 +140,8 @@ $('pauseExitBtn').addEventListener('click', () => {
 });
 
 // ---------- Pantalla de muerte ----------
+$('continueButton').addEventListener('click', () => {
+    if (continueFromCheckpoint()) document.body.requestPointerLock();
+});
 $('restartButton').addEventListener('click', () => location.reload());
 $('exitButton').addEventListener('click', () => { window.location.href = 'index.html'; });

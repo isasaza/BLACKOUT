@@ -45,9 +45,62 @@ export const AMMO = {
     maxReserve: 240,    // tope de reserva
 };
 
-// Aparición de enemigos
+// Aparición de enemigos (en el mundo grande aparecen en un anillo alrededor de ti)
 export const SPAWN = {
     minDistance: 18,      // distancia mínima al jugador (metros)
-    attempts: 16,         // intentos para encontrar un punto de calle válido
+    maxDistance: 60,      // distancia máxima al jugador (metros)
+    attempts: 16,         // intentos para encontrar un punto de calle/bosque válido
     groundTolerance: 2.0, // altura máx. sobre el suelo para contar como "calle" (descarta techos)
+    leashDistance: 140,   // si un enemigo queda más lejos que esto, reaparece cerca de ti
 };
+
+// Cámara y movimiento
+export const LOOK = {
+    min: 0.0004,          // sensibilidad del ratón al 0 % del slider (radianes por píxel)
+    max: 0.003,           // ... al 100 %
+    default: 0.0013,      // valor inicial (antes era 0.002, demasiado rápido)
+    zoomFactor: 0.5,      // multiplicador al apuntar con clic derecho
+};
+export const MOVE = {
+    speed: 6.2,           // velocidad máxima caminando (m/s)
+    groundResponse: 16,   // qué tan rápido arrancas/frenas en el suelo (más alto = menos resbaladizo)
+    airResponse: 3,       // control en el aire
+    airDrag: 0.4,         // frenado en el aire cuando no pulsas nada
+    jump: 9,              // impulso del salto
+};
+
+// Linterna (tecla F)
+export const TORCH = {
+    color: 0xffc98a,      // luz cálida de antorcha
+    intensity: 260,       // potencia del haz (sube/baja a gusto)
+    range: 45,            // alcance en metros
+    angle: Math.PI / 5.5, // apertura del haz
+    penumbra: 0.55,       // suavidad del borde del haz
+    glowIntensity: 6,     // halo de luz cerca de ti
+    glowRange: 9,
+    flicker: 0.07,        // parpadeo de antorcha (0 = luz fija)
+};
+
+// Mundo: ciudad + bosque
+export const WORLD = {
+    forestWidth: 100,     // metros de bosque alrededor de los barrios
+    treeSpacing: 5.5,     // separación base entre árboles (m)
+    maxTrees: 9000,       // tope de celdas de árboles (rendimiento). Baja a ~5000 si va lento
+    bushCount: 1500,      // arbustos decorativos
+    clearingRadius: 12,   // claro sin árboles alrededor de los checkpoints
+    tileMargin: 5,        // franja sin árboles alrededor de cada barrio
+    wallHeight: 40,       // altura de los muros invisibles del borde
+    seed: 20260612,       // misma semilla = mismo bosque y mismas posiciones siempre
+};
+
+// Puntos de control y zonas seguras
+export const LANDMARKS = {
+    checkpoints: { city: 3, forest: 4, radius: 3.2, ammoBonus: 60 },
+    safeZones:   { city: 2, forest: 3, radius: 10, regenPerSec: 6 },
+    minSeparation: 35,    // distancia mínima entre puntos (m)
+};
+export const LM_COLORS = { pending: '#ffb020', active: '#c8ff66', safe: '#2fe08a' };
+
+// Radar pequeño y mapa grande (Tab)
+export const RADAR = { range: 45 };
+export const MAP_UI = { enemyRange: 70 };  // enemigos a esta distancia aparecen en el mapa

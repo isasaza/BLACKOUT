@@ -27,6 +27,8 @@
             <span><b>CLIC</b>disparar</span>
             <span><b>CLIC DER.</b>apuntar</span>
             <span><b>R</b>recargar</span>
+            <span><b>F</b>linterna</span>
+            <span><b>TAB</b>mapa</span>
             <span><b>ESC</b>pausa</span>
         </div>
     </div>
@@ -36,6 +38,7 @@
     <div id="hud">
         <div id="topCenter">
             <div id="timer">00:00</div>
+            <div id="safeBadge">ZONA SEGURA</div>
         </div>
         <div id="topLeft">
             <div class="hudBox">
@@ -45,6 +48,10 @@
             <div class="hudBox">
                 <div class="hudTitle">Kills</div>
                 <div class="hudValue" id="killsText">0</div>
+            </div>
+            <div class="hudBox">
+                <div class="hudTitle">Checkpoints</div>
+                <div class="hudValue" id="cpText">0/0</div>
             </div>
         </div>
         <div id="radarContainer">
@@ -68,9 +75,31 @@
                 <div id="ammoSmall">/ 30</div>
             </div>
         </div>
+        <div id="hintBar">
+            <span><b>TAB</b> MAPA</span>
+            <span id="torchIndicator"><b>F</b> LINTERNA</span>
+        </div>
         <div id="crosshair"></div>
         <div id="wavePopup"></div>
         <div id="hitmarker" class="hitmarker" style="display:none;"></div>
+    </div>
+
+    <div id="toast"></div>
+
+    <div id="mapOverlay">
+        <div class="map-card">
+            <div class="map-title">MAPA</div>
+            <canvas id="mapCanvas"></canvas>
+            <div id="mapInfo"></div>
+            <div class="map-legend">
+                <span><i class="lg lg-player"></i>Tú</span>
+                <span><i class="lg lg-enemy"></i>Infectados cerca</span>
+                <span><i class="lg lg-cp-off"></i>Punto de control</span>
+                <span><i class="lg lg-cp-on"></i>Activado</span>
+                <span><i class="lg lg-safe"></i>Zona segura</span>
+            </div>
+            <div class="map-hint">Suelta TAB para cerrar</div>
+        </div>
     </div>
 
     <div id="deathScreen">
@@ -86,6 +115,7 @@
                         id="deathKills">0</span></div>
             </div>
             <div class="death-buttons">
+                <button class="death-button" id="continueButton" style="display:none;">Continue</button>
                 <button class="death-button" id="restartButton">Restart</button>
                 <button class="death-button" id="exitButton">Exit</button>
             </div>
@@ -101,6 +131,11 @@
                 <div class="option-label-pause"><span>EFECTOS</span><span class="value-pause"
                         id="pauseSfxValue">70%</span></div>
                 <input type="range" id="pauseSfxVolume" class="pause-slider" min="0" max="100" step="1" value="70">
+            </div>
+            <div class="setting-option-pause">
+                <div class="option-label-pause"><span>SENSIBILIDAD</span><span class="value-pause"
+                        id="pauseLookValue">35%</span></div>
+                <input type="range" id="pauseLookSens" class="pause-slider" min="0" max="100" step="1" value="35">
             </div>
             <div class="actions-pause">
                 <button id="pauseResumeBtn" class="pause-btn">CONTINUAR</button>

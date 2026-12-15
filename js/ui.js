@@ -13,6 +13,7 @@ const el = {
     healthFill: $('healthFill'),
     kills: $('killsText'),
     wave: $('waveText'),
+    cp: $('cpText'),
     ammo: $('ammo'),
     ammoSmall: $('ammoSmall'),
     timer: $('timer'),
@@ -21,10 +22,13 @@ const el = {
     hitmarker: $('hitmarker'),
     crosshair: $('crosshair'),
     wavePopup: $('wavePopup'),
+    toast: $('toast'),
+    safeBadge: $('safeBadge'),
     death: $('deathScreen'),
     deathWave: $('deathWave'),
     deathTime: $('deathTime'),
     deathKills: $('deathKills'),
+    continueBtn: $('continueButton'),
     radar: $('radar'),
 };
 
@@ -50,6 +54,10 @@ export function updateUI() {
     setText('ammo', el.ammo, state.ammo);
     setText('ammoSmall', el.ammoSmall, '/ ' + state.reserveAmmo);
     setStyle('ammoColor', el.ammo, 'color', state.ammo === 0 ? '#cf0000' : '');
+
+    let activeCp = 0;
+    for (const c of state.checkpoints) if (c.active) activeCp++;
+    setText('cp', el.cp, activeCp + '/' + state.checkpoints.length);
 
     const vig = state.health < 40 ? Math.min(1, (40 - state.health) / 40) * 0.8 : 0;
     setStyle('vig', el.vignette, 'opacity', vig);
@@ -102,8 +110,11 @@ export function showDeathScreen() {
     el.deathWave.innerText = state.wave;
     el.deathTime.innerText = formatTime(state.gameSeconds);
     el.deathKills.innerText = state.kills;
+    // Solo se ofrece continuar si activaste algún punto de control
+    el.continueBtn.style.display = state.lastCheckpoint ? 'inline-block' : 'none';
     document.exitPointerLock();
 }
+export function hideDeathScreen() { el.death.style.display = 'none'; }
 
 // ---------- Efectos de UI ----------
 let hitTimer = null;
@@ -123,6 +134,19 @@ export function showWavePopup(text) {
     el.wavePopup.style.opacity = 1;
     clearTimeout(waveTimer);
     waveTimer = setTimeout(() => { el.wavePopup.style.opacity = 0; }, 2000);
+}
+
+// Aviso pequeño arriba (checkpoints, zonas seguras, pistas)
+let toastTimer = null;
+export function showToast(title, sub = '') {
+    el.toast.innerHTML = `<div class="toast-title">${title}</div>` + (sub ? `<div class="toast-sub">${sub}</div>` : '');
+    el.toast.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.toast.classList.remove('show'), 3400);
+}
+
+export function setSafeBadge(on) {
+    el.safeBadge.classList.toggle('on', on);
 }
 
 // ---------- Radar ----------

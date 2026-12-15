@@ -27,31 +27,46 @@ function pickType() {
     return isSpeedy ? TYPES.speedy : isTank ? TYPES.tank : TYPES.normal;
 }
 
-// Busca un punto de calle: lejos del jugador, con suelo debajo y sin techos ni muros encima.
+// ¿Este punto cae dentro de una zona segura? (los infectados no pueden entrar)
+function insideSafeZone(x, z, pad = 0) {
+    for (const zone of state.safeZones) {
+        if (Math.hypot(x - zone.x, z - zone.z) < zone.radius + pad) return true;
+    }
+    return false;
+}
+
+// Busca un punto de aparición en un anillo alrededor del jugador: ni muy cerca ni muy lejos,
+// con suelo debajo, sin techos ni muros encima, dentro del mundo y fuera de las zonas seguras.
 const spawnRay = new THREE.Ray(new THREE.Vector3(), new THREE.Vector3(0, -1, 0));
 const spawnProbe = new THREE.Sphere(new THREE.Vector3(), 0.5);
 
 function findSpawnPoint(radius) {
-    const { boundary, spawnY, groundY, yMax } = state.map;
+    const m = state.map;
+    const px = camera.position.x, pz = camera.position.z;
     for (let i = 0; i < SPAWN.attempts; i++) {
-        const x = (Math.random() * 2 - 1) * boundary;
-        const z = (Math.random() * 2 - 1) * boundary;
-        if (Math.hypot(x - camera.position.x, z - camera.position.z) < SPAWN.minDistance) continue;
+        const angle = Math.random() * Math.PI * 2;
+        const dist = SPAWN.minDistance + Math.random() * (SPAWN.maxDistance - SPAWN.minDistance);
+        const x = px + Math.cos(angle) * dist;
+        const z = pz + Math.sin(angle) * dist;
+        if (x < m.minX + 2 || x > m.maxX - 2 || z < m.minZ + 2 || z > m.maxZ - 2) continue;
+        if (insideSafeZone(x, z, radius + 1)) continue;
 
-        spawnRay.origin.set(x, yMax, z);
+        spawnRay.origin.set(x, m.yMax, z);
         const hit = worldOctree.rayIntersect(spawnRay);
-        if (!hit || hit.position.y > groundY + SPAWN.groundTolerance) continue; // sin suelo, o es un techo
+        if (!hit || hit.position.y > m.groundY + SPAWN.groundTolerance) continue; // sin suelo, o es un techo
 
         const y = hit.position.y + radius + 0.3;
         spawnProbe.center.set(x, y, z);
         spawnProbe.radius = radius;
-        if (worldOctree.sphereIntersect(spawnProbe)) continue;                  // dentro de un muro
+        if (worldOctree.sphereIntersect(spawnProbe)) continue;                    // dentro de un muro o tronco
         return new THREE.Vector3(x, y, z);
     }
-    // Plan B (si el mapa no cumple lo anterior): anillo aleatorio como antes
-    const distFactor = 0.5 + Math.random() * 1.5;
-    const angle = Math.random() * Math.PI * 2;
-    return new THREE.Vector3(Math.cos(angle) * boundary * distFactor, spawnY, Math.sin(angle) * boundary * distFactor);
+    // Plan B: un punto cualquiera del mundo
+    return new THREE.Vector3(
+        m.minX + 5 + Math.random() * (m.maxX - m.minX - 10),
+        m.groundY + radius + 2,
+        m.minZ + 5 + Math.random() * (m.maxZ - m.minZ - 10)
+    );
 }
 
 export function spawnEnemy() {
@@ -88,10 +103,21 @@ function removeGlow(enemy) {
     enemy.glowMesh = null;
 }
 
+// Quita a todos los enemigos y reinicia el progreso de la oleada (al continuar desde un checkpoint)
+export function clearEnemies() {
+    for (const enemy of enemies) {
+        removeGlow(enemy);
+        scene.remove(enemy.mesh);
+    }
+    enemies.length = 0;
+    state.enemiesSpawned = 0;
+    state.enemiesKilledThisWave = 0;
+}
+
 export function updateEnemies(dt) {
     if (!state.worldLoaded || state.isDead || state.isGamePaused) return;
     const playerPos = camera.position.clone();
-    const { boundary, yMin, spawnY } = state.map;
+    const m = state.map;
 
     for (const enemy of enemies) {
         if (state.dying) {
@@ -106,12 +132,34 @@ export function updateEnemies(dt) {
         enemy.velocity.y -= GRAVITY * dt;
         enemy.collider.center.add(enemy.velocity.clone().multiplyScalar(dt));
 
-        // Colisión con el mundo
+        // Colisión con el mundo (paredes, troncos...): resbalan a lo largo del obstáculo en vez de frenarse en seco
         const worldResult = worldOctree.sphereIntersect(enemy.collider);
         if (worldResult) {
             enemy.collider.center.addScaledVector(worldResult.normal, worldResult.depth);
-            if (worldResult.normal.y < 0.5) { enemy.velocity.x = 0; enemy.velocity.z = 0; }
-            else enemy.velocity.y = 0;
+            if (worldResult.normal.y < 0.5) {
+                const vn = enemy.velocity.dot(worldResult.normal);
+                if (vn < 0) {
+                    enemy.velocity.x -= worldResult.normal.x * vn;
+                    enemy.velocity.z -= worldResult.normal.z * vn;
+                }
+            } else {
+                enemy.velocity.y = 0;
+            }
+        }
+
+        // Zonas seguras: no pueden entrar (se deslizan por el borde)
+        const pos = enemy.collider.center;
+        for (const zone of state.safeZones) {
+            const dx = pos.x - zone.x, dz = pos.z - zone.z;
+            const dist = Math.hypot(dx, dz);
+            const minD = zone.radius + enemy.collider.radius;
+            if (dist < minD) {
+                const nx = dist > 0.0001 ? dx / dist : 1, nz = dist > 0.0001 ? dz / dist : 0;
+                pos.x = zone.x + nx * minD;
+                pos.z = zone.z + nz * minD;
+                const vn = enemy.velocity.x * nx + enemy.velocity.z * nz;
+                if (vn < 0) { enemy.velocity.x -= nx * vn; enemy.velocity.z -= nz * vn; }
+            }
         }
 
         // Colisión con el jugador
@@ -125,24 +173,21 @@ export function updateEnemies(dt) {
             if (velDot < 0) enemy.velocity.addScaledVector(normal, -velDot);
         }
 
-        // Límites del mapa
-        const pos = enemy.collider.center;
-        if (pos.x > boundary) { pos.x = boundary; enemy.velocity.x = 0; }
-        if (pos.x < -boundary) { pos.x = -boundary; enemy.velocity.x = 0; }
-        if (pos.z > boundary) { pos.z = boundary; enemy.velocity.z = 0; }
-        if (pos.z < -boundary) { pos.z = -boundary; enemy.velocity.z = 0; }
-        if (pos.y < yMin) {
-            pos.set((Math.random() - 0.5) * boundary * 2, spawnY, (Math.random() - 0.5) * boundary * 2);
-            enemy.velocity.set(0, 0, 0);
-        }
-        if (Math.hypot(pos.x, pos.z) > boundary * 1.5) {
-            pos.set((Math.random() - 0.5) * boundary, spawnY, (Math.random() - 0.5) * boundary);
+        // Límites del mundo
+        if (pos.x > m.maxX - 1) { pos.x = m.maxX - 1; enemy.velocity.x = 0; }
+        if (pos.x < m.minX + 1) { pos.x = m.minX + 1; enemy.velocity.x = 0; }
+        if (pos.z > m.maxZ - 1) { pos.z = m.maxZ - 1; enemy.velocity.z = 0; }
+        if (pos.z < m.minZ + 1) { pos.z = m.minZ + 1; enemy.velocity.z = 0; }
+
+        // Se cayó del mundo, o quedó atascado muy lejos de ti: reaparece cerca
+        if (pos.y < m.yMin || Math.hypot(pos.x - playerPos.x, pos.z - playerPos.z) > SPAWN.leashDistance) {
+            pos.copy(findSpawnPoint(enemy.collider.radius));
             enemy.velocity.set(0, 0, 0);
         }
         enemy.mesh.position.copy(pos);
 
-        // Daño por contacto (por segundo, así no depende de los FPS)
-        if (!state.dying && !state.isDead &&
+        // Daño por contacto (por segundo, así no depende de los FPS). En zona segura no hay daño.
+        if (!state.dying && !state.isDead && !state.inSafeZone &&
             enemy.mesh.position.distanceTo(playerPos) < playerCollider.radius + enemy.collider.radius + 0.1) {
             damagePlayer(CONTACT_DPS * dt);
             stopFootsteps();

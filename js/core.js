@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Octree } from 'three/addons/math/Octree.js';
+import { WorldCollider } from './collider.js';
 import { RENDER } from './config.js';
 
 // ---------- Escena, cámara y renderer ----------
@@ -35,8 +35,8 @@ export function followWithSun(pos) {
     sun.position.copy(pos).add(SUN_OFFSET);
 }
 
-// ---------- Colisiones del mundo ----------
-export const worldOctree = new Octree();
+// ---------- Colisiones del mundo (ver collider.js) ----------
+export const worldOctree = new WorldCollider();
 
 window.addEventListener('resize', () => {
     camera.aspect = innerWidth / innerHeight;
